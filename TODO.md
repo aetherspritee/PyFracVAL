@@ -8,6 +8,17 @@ git history has the detail).
 
 ## Open
 
+- [ ] **Retain Dask stability trials.** Write one record per trial when
+      `save_raw` is set. Preserve seed, timing, attempts, exception
+      class and quality metrics separately from generator completion.
+- [ ] **Check scale invariance of geometry metrics.** For two touching
+      equal spheres, `compute_empirical_rg_polydisperse` gives Rg/r =
+      1.26491 at r = 1 and zero at r = 1e-7. Review absolute cutoffs.
+- [ ] **Calibrate the feasibility warning.** Separate cell-rate MSE
+      from run-level Brier score in the fitting script, clarify the retry
+      unit and test on fresh seeds near the boundary. See
+      [fit diagnostics](docs/source/feasibility_criterion.md).
+
 - [ ] **Reconcile the two empirical-Rg definitions.**
       `fractal.compute_empirical_rg` (and `densify.py`'s private copy)
       treat particles as point masses, omitting Eq. 4's per-particle

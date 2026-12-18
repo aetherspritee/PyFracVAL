@@ -1,14 +1,12 @@
 # Predicting the Feasibility Boundary
 
-Morán et al. (2019) state only that FracVAL works "as long as the pair
-of Df and kf falls in the valid range where it is possible to generate
-such fractal aggregates"; the valid range is left uncharacterized, both
-in that paper and in the literature since. Two sweeps in this project
-measure it ([hard_regime_boundary_sweep.md](hard_regime_boundary_sweep.md),
-[boundary_sweep_v2.md](boundary_sweep_v2.md)). This page describes an
-empirical model fitted to those measurements, used to warn up front
-that a requested parameter combination is unlikely to succeed rather
-than letting the user discover this after twenty internal retries.
+Morán et al. (2019) describe restrictions on the combinations of Df
+and kf that FracVAL can generate. PyFracVAL measures how often its own
+implementation completes a run under a specified retry and time budget
+([initial sweep](hard_regime_boundary_sweep.md) and
+[second sweep](boundary_sweep_v2.md)). The model below uses the second
+sweep. It predicts completion, which is distinct from meeting an overlap
+threshold or a specified accuracy in the radius of gyration.
 
 ## Model
 
@@ -21,13 +19,10 @@ z = b0 + b1·Df + b2·kf + b3·log10(σ) + b4·log10(N)
 P(success) = 1 / (1 + e^-z)
 ```
 
-Both interaction terms are required, because every sweep found effects
-an additive model cannot express:
-
-- **Df × kf** is sign-flipping: at low Df a larger kf helps, at high Df
-  a smaller kf helps. A single kf coefficient would average these away.
-- **Df × log σ** captures the boundary moving down in Df as
-  polydispersity rises — the most consistent finding across all sweeps.
+The interactions let the slopes for kf and log σ vary with Df. In this
+fit the kf slope of the log odds is `3.2182 − 7.3129 × Df`, negative
+throughout the fitted interval 1.8–2.5. The model cannot reproduce a
+reversal there or identify a second failure region at small kf.
 
 The model is fitted by `benchmarks/fit_feasibility_boundary.py` (plain
 gradient ascent on the binomial log-likelihood; the design matrix is
@@ -41,8 +36,21 @@ Trial-weighted, on the grid it was trained on:
 | Metric | Value |
 |---|---|
 | Mean absolute error in predicted success rate | 0.035 |
-| Brier score | 0.011 |
+| Mean squared error against observed cell rates | 0.01062 |
+| Brier score against individual run outcomes | 0.01929 |
 | Agreement with the measured ≥50% feasibility call | 97.7% |
+
+The historical `brier_score` field in `feasibility_fit.json` holds the
+cell-rate error. For prediction p and observed rate q = successes/trials,
+the cell contributes (p − q)² to this error. The mean squared error over
+its binary outcomes is (p − q)² + q(1 − q). Average each expression
+across cells weighted by trial count to reproduce the two rows.
+
+Of 840 cells, 802 recorded either zero or five completions. Among the
+38 cells with both outcomes the model agreed with the observed majority
+in 26 (68.4%). This subset was selected using the outcomes, so it only
+describes the fit. Evaluate prediction on independently seeded runs,
+especially near the transition, before using it to allocate compute.
 
 ## Implied Df ceiling
 
@@ -78,17 +86,12 @@ success probability of 0% per attempt. At this kf/sigma/N, Df up to about
 2.21 is reliable.
 ```
 
-The warning is advisory and never blocks. The model is an empirical
-fit, and the sweep it derives from itself found success at points
-earlier implementations could not reach at all; a low prediction means
-"expect this to be slow and to fail often", not "this is impossible".
-Requests outside the fitted grid are still evaluated, with the
-extrapolation stated:
-
-```
-Note this is extrapolation: df=2.9 (fitted range 1.8-2.5),
-n=4096 (fitted range 64-1024).
-```
+The warning is advisory. Here “per attempt” means a **whole run**,
+including up to 20 PCA+CCA attempts in the training sweep. The reported
+ceiling uses a 50% threshold. A displayed 0% can result from rounding.
+The warning includes an extrapolation notice only when the estimated
+probability is below the warning threshold. Silence outside the grid
+gives no assurance of success.
 
 ## Limitations
 
